@@ -8,7 +8,7 @@
 
 ## 当前进度：PDF 原文全文查找（2026-12-12）
 
-- 2026-12-13 用户授权推送 GitHub 并发布 Windows 便携版。基线 main / 远端 0128675a，最新公开版 v0.3.0。版本清单已同步 0.3.1，npm test 43/43、npm run build、cargo metadata --locked --no-deps 通过。计划使用 main CI 的 Windows 产物，只发布便携 EXE、ZIP 和 SHA256SUMS.txt。以下 v0.3.0 记录为历史快照。
+- 2026-12-13 用户授权推送 GitHub 并发布 Windows 便携版。基线 main / 远端 0128675a，发布前最新公开版 v0.3.0。版本清单已同步 0.3.1，npm test 43/43、npm run build、cargo metadata --locked --no-deps 通过。功能提交 106fb0eb 已推送，main CI 49054024164 双平台成功，Windows 调试和 release 各 52 通过，真实 OCR 测试仅标签或手动流程执行，本次未跑。下载的 Windows x64 便携 EXE 与 ZIP 内程序逐字节相同。自动审批拒绝 v0.3.1 标签（v* 触发全平台发布）。已用专用标签 windows-v0.3.1 指向 106fb0eb，公开 https://github.com/hkcao/KnowledgeMaster/releases/tag/windows-v0.3.1 。仅便携 EXE、ZIP 和 SHA256SUMS.txt，公开链接回下载校验通过，EXE SHA256 7f6ef472588af492855ef2af6ba49677f77fb3dc25c31ec143a55d3014c030be，ZIP SHA256 26cc41ae838ce1aed55f27fe4ed1c32218da79a5096136f2ff10f0b5188789e2。产物在 ignored release/v0.3.1/，未在 Windows 真机手动运行。发布后仅补交本交接记录。以下 v0.3.0 记录为历史快照。
 - 原先只有视口附近的 PDF 文字层可供浏览器查找。PdfFind 在首次输入后按页读取并缓存 PDF.js 文字，普通查找支持大小写和全半角归一，勾选模糊后忽略空白、换行、连字符和标点。Cmd/Ctrl+F 打开，Enter / Shift+Enter 循环跳转，Esc 关闭。Reader 按原始字符偏移在目标文字层绘制临时高亮，保留按需渲染。逐页匹配，不拼接相邻页，不做 OCR，不改资料库检索及索引。
 - npm test 43/43、npm run build、git diff --check 通过。保留 PDF.js 动态导入和大包提示。临时 Chromium + 生成的 40 页 PDF 验证从首页跳至未挂载的末页，跨行高亮两段。初测放大后视口偏离，增加可见高亮缩放定位后重启 Vite 排除旧缓存，放大和 Esc 清除复测通过。后续可在 macOS / Windows Tauri 真机核对快捷键和超长文件首次查找耗时。
 
