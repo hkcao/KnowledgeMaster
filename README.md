@@ -6,7 +6,7 @@
 
 知屿把“收集论文 → 精读与批注 → 研究笔记 → 跨文档问答 → 沉淀理解”放在一个桌面应用中。资料和元数据默认留在用户自己的磁盘；AI 只在用户发起请求时访问明确授权的范围。
 
-> v0.3.0 包含全文翻译、笔记图谱和天蓝主题。macOS Apple Silicon 提供解压即用 ZIP，Windows x64 提供免安装 EXE / ZIP；请从 [Releases](https://github.com/hkcao/KnowledgeMaster/releases) 选择对应平台。
+> Windows x64 便携版 v0.3.1 支持 PDF 全文查找（Ctrl+F）和模糊定位。macOS Apple Silicon 提供解压即用 ZIP，Windows x64 提供免安装 EXE / ZIP；请从 [Releases](https://github.com/hkcao/KnowledgeMaster/releases) 选择对应平台。
 
 ## 界面示意
 

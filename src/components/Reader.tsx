@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import DOMPurify from "dompurify";
 import {
@@ -33,6 +33,7 @@ import type {
   UUID
 } from "../types";
 import { displayTitle, fitPDFScale, formatBytes, normalizeAnnotationRects, pdfOutputScale, selectionToolbarPosition } from "../utils";
+import PdfFind, { type PdfHit } from "./PdfFind";
 import MarkdownView from "./MarkdownView";
 import TranslationView from "./TranslationView";
 import { translateDocument } from "../translation";
@@ -246,6 +247,7 @@ export default function Reader({ document, data, focusedAnnotationId, layoutRevi
         <section className="document-viewport">
           {translation && translationMode !== "original" ? <TranslationView value={translation} mode={translationMode} /> : !payload ? <div className="loading-state">正在载入文档…</div> : payload.kind === "pdf" ? (
             <PDFReader
+              key={document.id}
               documentId={document.id}
               base64={payload.content}
               annotations={annotations}
@@ -476,6 +478,7 @@ function PDFReader({
 }) {
   const [pdf, setPDF] = useState<PDFDocumentProxy | null>(null);
   const [pages, setPages] = useState<PDFPageProxy[]>([]);
+  const [hit, setHit] = useState<PdfHit | null>(null);
   const [zoom, setZoom] = useState(1.2);
   const [renderZoom, setRenderZoom] = useState(1.2);
   const [showZoom, setShowZoom] = useState(false);
@@ -496,6 +499,16 @@ function PDFReader({
     if (zoomLabelTimer.current) window.clearTimeout(zoomLabelTimer.current);
   }, []);
 
+  useEffect(() => {
+    if (hit) pageRefs.current.get(hit.page)?.scrollIntoView({ block: "center" });
+  }, [hit]);
+
+  const zoomAnchor = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    zoomAnchor.current?.scrollIntoView({ block: "center", inline: "center" });
+    zoomAnchor.current = null;
+  }, [zoom]);
+
   function applyZoom(nextValue: number, adaptive: boolean) {
     const next = Math.min(4, Math.max(0.55, nextValue));
     zoomRef.current = next;
@@ -503,6 +516,12 @@ function PDFReader({
     setFitMode(adaptive);
     if (zoomFrame.current == null) {
       zoomFrame.current = window.requestAnimationFrame(() => {
+        const mark = scroller.current?.querySelector(".pdf-find-highlight > div");
+        if (mark && scroller.current) {
+          const rect = mark.getBoundingClientRect();
+          const host = scroller.current.getBoundingClientRect();
+          if (rect.bottom > host.top && rect.top < host.bottom) zoomAnchor.current = mark;
+        }
         setZoom(zoomRef.current);
         setShowZoom(true);
         zoomFrame.current = null;
@@ -669,6 +688,7 @@ function PDFReader({
   return (
     <div className="pdf-reader">
       <div className="pdf-controls">
+        <PdfFind pages={pages} onSelect={setHit} />
         <button className="icon-button" title="缩小" onClick={() => changeZoom((value) => value - 0.1)}><Minus size={15} /></button>
         <button className={`icon-button pdf-fit-button ${fitMode ? "active" : ""}`} title="适合窗口宽度" onClick={fitToArea}><Maximize2 size={14} /><span>适合</span></button>
         <button className="icon-button" title="放大" onClick={() => changeZoom((value) => value + 0.1)}><Plus size={15} /></button>
@@ -683,6 +703,7 @@ function PDFReader({
             displayZoom={zoom}
             renderZoom={renderZoom}
             active={renderedPages.has(index)}
+            hit={hit?.page === index ? hit : null}
             annotations={annotations.filter((annotation) => annotation.page === index + 1)}
             bookmarked={bookmarkPage === index}
             pageRef={(element) => {
@@ -703,6 +724,7 @@ function PDFPage({
   displayZoom,
   renderZoom,
   active,
+  hit,
   annotations,
   bookmarked,
   pageRef,
@@ -714,6 +736,7 @@ function PDFPage({
   displayZoom: number;
   renderZoom: number;
   active: boolean;
+  hit: PdfHit | null;
   annotations: KnowledgeAnnotation[];
   bookmarked: boolean;
   pageRef: (element: HTMLDivElement | null) => void;
@@ -721,6 +744,9 @@ function PDFPage({
   onAnnotation: (annotation: KnowledgeAnnotation) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const highlight = useRef<HTMLDivElement>(null);
+  const lastHit = useRef<PdfHit | null>(null);
+  const ready = useRef<Promise<HTMLElement[]> | null>(null);
   const textLayer = useRef<HTMLDivElement>(null);
   const displayViewport = page.getViewport({ scale: displayZoom });
   const renderViewport = page.getViewport({ scale: renderZoom });
@@ -748,8 +774,9 @@ function PDFPage({
       container: textContainer,
       viewport: renderViewport
     });
-    selectableText.render().catch((reason) => {
+    ready.current = selectableText.render().then(() => selectableText.textDivs).catch((reason) => {
       if (reason?.name !== "AbortException") console.error("PDF text layer failed:", reason);
+      return [];
     });
     return () => {
       render.cancel();
@@ -757,6 +784,41 @@ function PDFPage({
       textContainer.replaceChildren();
     };
   }, [active, page, renderZoom]);
+
+  useEffect(() => {
+    if (!hit) lastHit.current = null;
+    const layer = highlight.current;
+    if (!active || !hit || !layer) return;
+    let cancelled = false;
+    ready.current?.then((spans) => {
+      if (cancelled) return;
+      const bounds = layer.getBoundingClientRect();
+      const scale = bounds.width / layer.offsetWidth;
+      let offset = 0;
+      for (const span of spans) {
+        const node = span.firstChild;
+        if (!node) continue;
+        const length = node.textContent!.length;
+        if (offset + length > hit.start) {
+          const range = document.createRange();
+          range.setStart(node, Math.max(0, hit.start - offset));
+          range.setEnd(node, Math.min(length, hit.end - offset));
+          const rect = range.getBoundingClientRect();
+          const mark = document.createElement("div");
+          Object.assign(mark.style, {
+            left: `${(rect.left - bounds.left) / scale}px`, top: `${(rect.top - bounds.top) / scale}px`,
+            width: `${rect.width / scale}px`, height: `${rect.height / scale}px`
+          });
+          layer.append(mark);
+        }
+        offset += length;
+        if (offset >= hit.end) break;
+      }
+      if (lastHit.current !== hit) layer.firstElementChild?.scrollIntoView({ block: "center", inline: "center" });
+      lastHit.current = hit;
+    });
+    return () => { cancelled = true; layer.replaceChildren(); };
+  }, [active, page, renderZoom, hit]);
 
   return (
     <div
@@ -770,6 +832,7 @@ function PDFPage({
         style={{ width: renderViewport.width, height: renderViewport.height, transform: `scale(${transientScale})` }}
       >
         <canvas ref={canvas} />
+        <div ref={highlight} className="pdf-find-highlight" />
         <div ref={textLayer} className="pdf-text-layer" />
         <div className="pdf-annotation-layer">
         {annotations.flatMap((annotation) => annotation.rects.map((rect, rectIndex) => {

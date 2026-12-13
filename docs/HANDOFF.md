@@ -1,12 +1,18 @@
 # KnowledgeMaster 开发交接
 
-更新日期：2026-11-06（Asia/Shanghai）
+更新日期：2026-12-13（Asia/Shanghai）
 
 本文档供后续 Codex/开发者在新窗口中继续工作。开始前请以实际 `git status`、远端分支、GitHub Actions 和 Release 为准；本文记录的是上述日期核验过的状态。
 
 本项目使用个人 `project-handoff` Skill（`/Users/hank/.codex/skills/project-handoff`）持续维护本文档。发生重要决策、实现、验证、发布或工作区状态变化时更新同一文件，不创建按日期重复的交接文档。
 
-## 当前进度：v0.3.0 翻译后端、双语搜索与免安装发布（2026-11-06）
+## 当前进度：PDF 原文全文查找（2026-12-12）
+
+- 2026-12-13 用户授权推送 GitHub 并发布 Windows 便携版。基线 main / 远端 0128675a，最新公开版 v0.3.0。版本清单已同步 0.3.1，npm test 43/43、npm run build、cargo metadata --locked --no-deps 通过。计划使用 main CI 的 Windows 产物，只发布便携 EXE、ZIP 和 SHA256SUMS.txt。以下 v0.3.0 记录为历史快照。
+- 原先只有视口附近的 PDF 文字层可供浏览器查找。PdfFind 在首次输入后按页读取并缓存 PDF.js 文字，普通查找支持大小写和全半角归一，勾选模糊后忽略空白、换行、连字符和标点。Cmd/Ctrl+F 打开，Enter / Shift+Enter 循环跳转，Esc 关闭。Reader 按原始字符偏移在目标文字层绘制临时高亮，保留按需渲染。逐页匹配，不拼接相邻页，不做 OCR，不改资料库检索及索引。
+- npm test 43/43、npm run build、git diff --check 通过。保留 PDF.js 动态导入和大包提示。临时 Chromium + 生成的 40 页 PDF 验证从首页跳至未挂载的末页，跨行高亮两段。初测放大后视口偏离，增加可见高亮缩放定位后重启 Vite 排除旧缓存，放大和 Esc 清除复测通过。后续可在 macOS / Windows Tauri 真机核对快捷键和超长文件首次查找耗时。
+
+## 历史进度：v0.3.0 翻译后端、双语搜索与免安装发布（2026-11-06）
 
 - **授权与分支**：用户要求翻译方式支持 API / 可用 Agent、中英文检索合并到原文、提交 GitHub 并发布新版 macOS / Windows 免安装版。继续在 `main`，开始时工作区干净、HEAD / origin/main 均为 `efa95a013c57e39306b7ccf0a3b57c0000300426`。版本文件已统一为 **0.3.0**；功能提交 `f21fc1255afcdd6847c3a7f44e981d6d2920179b` 已推送 `main`，新建并推送 annotated `v0.3.0` 标签，下面历史节的旧状态不代表本轮状态。
 - **翻译执行**：设置新增 `translationBackend`，旧配置缺字段默认为 `direct`，与 `chatBackend` 独立。可选检测到的 Claude Code / Codex，复用 `agent.rs::run_agent()`，每批使用独立临时工作区与全新会话，只传文本 JSON，不选择资料库文件/批注；无需应用 API Key。复用相同的完整性校验与保存流程。API / Agent 每批 180 秒超时；Agent 进程 drop 时终止，翻译包装器移除进程登记并清理临时工作区。失败明确提示、不自动换后端；取消沿用结束当前批次后停止、不保存半篇译文。
